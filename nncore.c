@@ -23,6 +23,7 @@
  *   NN_SAVE( h, cFile ) -> lOk, NN_LOAD( cFile ) -> hModel | NIL
  *   NN_SUMMARY( h ) -> cText, NN_PARAMS( h ) -> nParams, NN_SEED( n )
  *   NN_SETRATE( h, nRate ) -> nOldRate
+ *   NN_PREDICTOR( h ) -> { pFunc, pModel, h, nIn, nOut } (for C callers)
  *
  *   NN_DATA( aRows | cFloat32, [ nCols ] )        -> hData
  *   NN_DATABYTES( cBytes, nCols [, nScale ] )      -> hData (bytes * nScale)
@@ -1273,6 +1274,55 @@ HB_FUNC( NN_SUMMARY )
       hb_strncat( s, line, 200 * ( m->nLayers + 4 ) - 1 );
       hb_retc_buffer( s );
    }
+}
+
+/* ------------------------------------------------------------ C callers
+
+   Another library (hbgo) can call a model from C without linking hbnn:
+   NN_PREDICTOR( h ) gives { pFunc, pModel, hModel, nIn, nOut }, pFunc is
+
+      int func( void * pModel, const float * x, int nRows, float * out )
+
+   x: nRows * nIn, out: nRows * nOut (activated: probabilities); returns
+   nOut, or 0 when the model is gone. Keep hModel (the third element) while
+   the pointers are used. */
+
+static int nn_c_predict( void * pModel, const float * x, int nRows, float * out )
+{
+   NNMODEL ** pm = ( NNMODEL ** ) pModel;
+   NNMODEL * m = pm ? *pm : NULL;
+   int os, i, n, chunk = 256;
+
+   if( ! m || m->nLayers == 0 )
+      return 0;
+   os = model_outsize( m );
+   m->training = 0;
+   for( i = 0; i < nRows; i += chunk )
+   {
+      n = nRows - i < chunk ? nRows - i : chunk;
+      memcpy( out + ( HB_SIZE ) i * os, model_forward( m, x + ( HB_SIZE ) i * model_insize( m ), n ),
+              sizeof( float ) * n * os );
+      model_activate( m, out + ( HB_SIZE ) i * os, n );
+   }
+   return os;
+}
+
+HB_FUNC( NN_PREDICTOR )
+{
+   NNMODEL ** pm = ( NNMODEL ** ) hb_parptrGC( &s_gcModel, 1 );
+
+   if( pm && *pm && ( *pm )->nLayers > 0 )
+   {
+      PHB_ITEM a = hb_itemArrayNew( 5 );
+      hb_arraySetPtr( a, 1, ( void * ) nn_c_predict );
+      hb_arraySetPtr( a, 2, ( void * ) pm );
+      hb_arraySet( a, 3, hb_param( 1, HB_IT_ANY ) );
+      hb_arraySetNI( a, 4, model_insize( *pm ) );
+      hb_arraySetNI( a, 5, model_outsize( *pm ) );
+      hb_itemReturnRelease( a );
+   }
+   else
+      hb_errRT_BASE_SubstR( EG_ARG, 3012, "hbnn: not a model with layers", HB_ERR_FUNCNAME, HB_ERR_ARGS_BASEPARAMS );
 }
 
 /* ------------------------------------------------------------ files */

@@ -55,6 +55,7 @@ Every layer function returns `h`. Weights start as He initialization.
 | `NN_SETRATE( h, nRate )` | changes the learning rate |
 | `NN_SAVE( h, cFile )`, `NN_LOAD( cFile )` | the model and its weights |
 | `NN_SUMMARY( h )`, `NN_PARAMS( h )`, `NN_SEED( n )` | |
+| `NN_PREDICTOR( h )` | `{ pFunc, pModel, h, nIn, nOut }`: the model for C code of another library, which then needs no link to hbnn (see below) |
 
 ## Data
 
@@ -67,6 +68,19 @@ float32 numbers in C, which is faster and lighter for large sets.
 | `NN_DATABYTES( cBytes, nCols [, nScale ] )` | bytes as numbers: images (`1 / 255`) |
 | `NN_DATAONEHOT( aClasses \| cBytes, nClasses )` | classes 0 .. n-1 as one-hot rows |
 | `NN_DATAROWS()`, `NN_DATACOLS()`, `NN_DATAROW( d, n )`, `NN_DATASLICE( d, nFrom, nCount )`, `NN_DATAFLOATS( d )` | |
+
+## Models in other libraries
+
+`NN_PREDICTOR()` gives a C function and the model as pointers:
+
+```c
+int func( void * pModel, const float * x, int nRows, float * out );
+```
+
+`x` holds `nRows * nIn` numbers. `out` gets `nRows * nOut` outputs, after the activation of
+the loss (for example, probabilities). The function returns `nOut`. The library that calls it
+keeps the array and with it the model (`h`). [hbgo](https://github.com/digikv/hbgo) uses this
+for its policy network: `GO_SETPOLICY( NN_PREDICTOR( hModel ) )`.
 
 ## Build and use
 

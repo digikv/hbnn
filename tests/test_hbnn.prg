@@ -163,3 +163,16 @@ PROCEDURE Test_Data()
    ASSERT NN_DATAROW( NN_DATAONEHOT( Chr( 1 ), 3 ), 1 ) IS { 0.0, 1.0, 0.0 }
    ASSERT ERROR NN_DATA( { { 1, 2 }, { 3 } } ) CONTAINS "rows"
 RETURN
+
+PROCEDURE Test_Predictor()
+   LOCAL h := NN_MODEL( { 2, 3, 3 } ), a
+   NN_CONV2D( h, 4, 3 ); NN_FLATTEN( h ); NN_DENSE( h, 5 )
+   NN_COMPILE( h, "crossentropy" )
+   a := NN_PREDICTOR( h )
+   ASSERT Len( a ) IS 5
+   ASSERT ValType( a[ 1 ] ) IS "P"
+   ASSERT ValType( a[ 2 ] ) IS "P"
+   ASSERT a[ 4 ] IS 18
+   ASSERT a[ 5 ] IS 5
+   ASSERT ERROR NN_PREDICTOR( NN_MODEL( 3 ) ) CONTAINS "layers"
+RETURN
