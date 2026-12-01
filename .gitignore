@@ -1,0 +1,11 @@
+lib/
+obj/
+*.exe
+*.o
+*.obj
+*.blog
+tests/run*
+tests/mnist_*.txt
+tests/*.nn
+tests/data/
+*.nn

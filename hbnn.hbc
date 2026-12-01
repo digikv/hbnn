@@ -1,0 +1,5 @@
+description=hbnn: neural networks for Harbour
+
+incpaths=.
+libpaths=lib/${hb_plat}/${hb_comp}
+libs=hbnn

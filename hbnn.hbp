@@ -1,0 +1,14 @@
+# hbnn: neural networks for Harbour
+#   hbmk2 hbnn.hbp            -> lib/<platform>/<compiler>/
+-hblib
+-inc
+-olib/${hb_plat}/${hb_comp}/${hb_name}
+-workdir=obj/${hb_plat}/${hb_comp}
+
+-w3 -es2
+-cflag=-O3{allgcc}
+-cflag=-msse2{allgcc&x86}
+-cflag=-mfpmath=sse{allgcc&x86}
+-cflag=/O2{allmsvc}
+
+nncore.c
