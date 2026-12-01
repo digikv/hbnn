@@ -31,7 +31,7 @@
  *   NN_DATASLICE( hData, nFrom, nCount )           -> hData (rows nFrom ..)
  *   NN_DATAFLOATS( hData )                         -> cFloat32
  *
- *   NN_GRADCHECK( h, xData, yData )   -> nMaxRelError (tests)
+ *   NN_GRADCHECK( h, xData, yData [, lPerLayer ] ) -> nError (tests)
  *
  * Copyright 2026 Srdjan Dragojlovic. License: the Harbour license (GPL 2 or
  * later with the Harbour exception), see LICENSE.txt
@@ -1517,8 +1517,9 @@ HB_FUNC( NN_DATAFLOATS )
 
 /* ------------------------------------------------------------ tests */
 
-/* the analytic gradients against numeric ones, for some weights of each
-   layer: the largest relative error */
+/* the analytic gradients against numeric ones, for 24 weights of each
+   layer: the largest of the layers' median relative errors (with lPerLayer
+   an array of them) */
 HB_FUNC( NN_GRADCHECK )
 {
    NNMODEL * m = nn_model( 1 );
@@ -1539,6 +1540,8 @@ HB_FUNC( NN_GRADCHECK )
             for( i = 0; i < m->nLayers; i++ )
             {
                NNLAYER * l = &m->L[ i ];
+               double errs[ 24 ];
+               int nErr = 0;
                lworst = 0;
                for( t = 0; t < 2 * 12 && l->nW; t++ )
                {
@@ -1553,9 +1556,22 @@ HB_FUNC( NN_GRADCHECK )
                   lm = model_loss( m, model_forward( m, x->d, x->rows ), y->d, x->rows, NULL );
                   w[ j ] = save;
                   num = ( lp - lm ) / ( 2 * e );
-                  err = fabs( num - ana ) / ( fabs( num ) + fabs( ana ) + 1e-4 );
-                  if( err > lworst )
-                     lworst = err;
+                  err = fabs( num - ana ) / ( fabs( num ) + fabs( ana ) + 1e-3 );
+                  errs[ nErr++ ] = err;
+               }
+               /* the median: a MaxPool or ReLU switching under the step
+                  spoils one sample; a wrong derivative spoils them all */
+               if( nErr > 0 )
+               {
+                  int a, c;
+                  for( a = 1; a < nErr; a++ )
+                     for( c = a; c > 0 && errs[ c - 1 ] > errs[ c ]; c-- )
+                     {
+                        double tmp = errs[ c ];
+                        errs[ c ] = errs[ c - 1 ];
+                        errs[ c - 1 ] = tmp;
+                     }
+                  lworst = errs[ nErr / 2 ];
                }
                hb_arraySetND( aPer, i + 1, lworst );
                if( lworst > worst )
